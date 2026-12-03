@@ -353,10 +353,9 @@ function getProjects(token, sheetName) {
     const rows = [];
     if (last >= FIRST_ROW) {
       const data = ws.getRange(FIRST_ROW, 1, last - FIRST_ROW + 1, L.lastCol).getValues();
-      const scope = userTeamScope_(s, L, data);
-      if (!s.isAdmin && scope.role === 'none') return fail_('Your account name was not found in the CST Name or CSE Name column. Check spelling in the month sheet.');
+      // All authenticated users can view projects and enter payments for any project.
+      // CST/CSE assignment restrictions remain only in getTeamDashboard().
       data.forEach(function (v, i) {
-        if (scope && !teamRowAllowed_(scope, v, L)) return;
         const code = String(v[L.code - 1]).trim();
         const proj = String(v[L.project - 1]).trim();
         if (!code && !proj) return;
@@ -381,10 +380,8 @@ function getStatus(token, sheetName) {
     const state = {};
     if (last >= FIRST_ROW) {
       const data = ws.getRange(FIRST_ROW, 1, last - FIRST_ROW + 1, L.lastCol).getValues();
-      const scope = userTeamScope_(s, L, data);
-      if (!s.isAdmin && scope.role === 'none') return fail_('Your account name was not found in the CST Name or CSE Name column. Check spelling in the month sheet.');
+      // Refresh payment status for every project because all users can enter payments anywhere.
       data.forEach(function (v, i) {
-        if (scope && !teamRowAllowed_(scope, v, L)) return;
         const st = rowState_(v, L);
         if (st.pays.length || st.m || st.pd) state[i + FIRST_ROW] = st;
       });
