@@ -1041,6 +1041,70 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
 
   function pct(a, b) { return b > 0 ? Math.round(a / b * 1000) / 10 : 0; }
 
+
+  var cashData = null;
+  function loadCashLedger() {
+    $('admBody').innerHTML = '<div class="sec">Cash Received &amp; Bank Deposit</div><div class="empty">Loading cash ledger…</div>';
+    google.script.run.withSuccessHandler(function (r) {
+      if (r.expired) { expired(); return; }
+      if (!r.success) { $('admBody').innerHTML = '<div class="empty">' + esc(r.message || 'Could not load cash ledger.') + '</div>'; return; }
+      cashData = r; renderCashLedger();
+    }).withFailureHandler(function () {
+      $('admBody').innerHTML = '<div class="empty">Connection error. Please try again.</div>';
+    }).getCashLedger(token);
+  }
+  function renderCashLedger() {
+    if (!cashData) return;
+    var opts = '<option value="">Select project</option>' + cashData.projects.map(function (p) {
+      return '<option value="' + esc(p.code + '||' + p.project) + '">' + esc(p.project) +
+        (p.code ? ' (' + esc(p.code) + ')' : '') + '</option>';
+    }).join('');
+    var T = cashData.totals || { received: 0, deposit: 0, balance: 0 };
+    var h = '<div class="admtop"><button type="button" class="iconbtn" id="cashBack">← Dashboard</button>' +
+      '<button type="button" class="iconbtn" id="cashReload">Reload</button></div>' +
+      '<div class="sec">Cash &amp; Bank Summary</div><div class="kpis">' +
+      kpi('Total Received', fmt(T.received), 'ok') + kpi('Total Bank Deposit', fmt(T.deposit), '') +
+      kpi('Cash Balance', fmt(T.balance), 'warn') + '</div>' +
+      '<div class="sec">Record Cash Received</div><form id="cashReceivedForm" class="panel" style="padding:14px">' +
+      '<label>Project</label><select name="project" required>' + opts + '</select>' +
+      '<label>Received From (Staff Name)</label><input name="from" required maxlength="120" placeholder="Staff name">' +
+      '<label>Amount</label><input name="amount" required inputmode="decimal" type="number" min="0.01" step="0.01" placeholder="Amount">' +
+      '<label>Remarks (optional)</label><input name="remarks" maxlength="250" placeholder="Remarks">' +
+      '<button class="iconbtn" type="submit">Save Cash Received</button></form>' +
+      '<div class="sec">Record Project-wise Bank Deposit</div><form id="cashDepositForm" class="panel" style="padding:14px">' +
+      '<label>Project</label><select name="project" required>' + opts + '</select>' +
+      '<label>Deposit Amount</label><input name="amount" required inputmode="decimal" type="number" min="0.01" step="0.01" placeholder="Amount">' +
+      '<label>Remarks (optional)</label><input name="remarks" maxlength="250" placeholder="Remarks">' +
+      '<button class="iconbtn" type="submit">Save Bank Deposit</button></form>' +
+      '<div class="sec">Project-wise Cash Balance</div><div class="panel">' +
+      (cashData.rows.length ? cashData.rows.map(function (x) {
+        return '<div class="arow"><div class="l"><b>' + esc(x.project) + '</b><span>' + esc(x.code) + '</span></div>' +
+          '<div class="l"><span>Received: ' + fmt(x.received) + '</span><span>Deposit: ' + fmt(x.deposit) +
+          ' · Balance: <b>' + fmt(x.balance) + '</b></span></div></div>';
+      }).join('') : '<div class="empty">No cash or bank entries yet.</div>') + '</div>' +
+      '<div class="sec">Recent Entries</div><div class="panel">' +
+      (cashData.entries.length ? cashData.entries.slice(0,100).map(function (x) {
+        return '<div class="arow"><div class="l"><b>' + esc(x.project) + ' · ' + esc(x.type) + '</b><span>' +
+          fmt(x.amount) + ' · ' + esc(x.date) + '</span></div><div class="l"><span>' +
+          (x.receivedFrom ? 'Received from: ' + esc(x.receivedFrom) + ' · ' : '') +
+          'Recorded by: ' + esc(x.recordedBy) + '</span><span>' + esc(x.remarks) + '</span></div></div>';
+      }).join('') : '<div class="empty">No entries yet.</div>') + '</div>';
+    $('admBody').innerHTML = h;
+  }
+  function submitCashForm(form, type) {
+    var fd = new FormData(form), selected = String(fd.get('project') || '').split('||');
+    if (selected.length < 2) { toast('Please select a project.'); return; }
+    var btn = form.querySelector('button[type="submit"]'); if (btn) btn.disabled = true;
+    google.script.run.withSuccessHandler(function (r) {
+      if (r.expired) { expired(); return; }
+      if (!r.success) { if (btn) btn.disabled = false; toast(r.message || 'Could not save.'); return; }
+      toast('Entry saved successfully.'); loadCashLedger();
+    }).withFailureHandler(function () {
+      if (btn) btn.disabled = false; toast('Connection error. Please try again.');
+    }).saveCashEntry(token, type, selected[0], selected.slice(1).join('||'),
+      fd.get('amount'), fd.get('from') || '', fd.get('remarks') || '');
+  }
+
   function renderAdmin() {
     var list = admScope === 'all' ? adm : adm.filter(function (m) { return m.name === admScope; });
     var T = { projects: 0, expected: 0, collected: 0, due: 0, full: 0, partial: 0, unpaid: 0, pays: 0 }, cse = {};
@@ -1057,6 +1121,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
         return '<option value="' + esc(m.name) + '"' + (m.name === admScope ? ' selected' : '') + '>' +
                esc(m.name) + (m.locked ? ' 🔒' : '') + '</option>';
       }).join('') + '</select>' +
+      '<button type="button" class="iconbtn" id="admCash">Cash &amp; Bank</button>' +
       '<button type="button" class="iconbtn" id="admDl" title="Download the report as an Excel file" aria-label="Download report">' +
       '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>Report</button></div>';
     var pc = pct(T.collected, T.expected);
@@ -1456,6 +1521,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
     if (admScope !== 'all') loadAdminRows();
   });
   $('admBody').addEventListener('click', function (e) {
+    if (e.target.closest('#admCash')) { loadCashLedger(); return; }
+    if (e.target.closest('#cashBack')) { renderAdmin(); if (admScope !== 'all' && !admRows) loadAdminRows(); return; }
+    if (e.target.closest('#cashReload')) { loadCashLedger(); return; }
     if (e.target.closest('#admDl')) { downloadReport(); return; }
     if (e.target.closest('#admDlF')) { downloadFiltered(); return; }
     var dc = e.target.closest('[data-ci]'); if (dc) { downloadCse(Number(dc.getAttribute('data-ci'))); return; }
@@ -1463,6 +1531,10 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
     if (b) { admFilter = b.getAttribute('data-f'); renderProj(); return; }
     var a = e.target.closest('.arow[data-k]');
     if (a) { var k = Number(a.getAttribute('data-k')); admOpenRow = (admOpenRow === k) ? null : k; renderProj(); }
+  });
+  $('admBody').addEventListener('submit', function (e) {
+    if (e.target.id === 'cashReceivedForm') { e.preventDefault(); submitCashForm(e.target, 'Received'); }
+    if (e.target.id === 'cashDepositForm') { e.preventDefault(); submitCashForm(e.target, 'Bank Deposit'); }
   });
   $('admBody').addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('arow')) { e.preventDefault(); e.target.click(); }
