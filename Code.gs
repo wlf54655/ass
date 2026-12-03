@@ -441,10 +441,8 @@ function submitPayment(sheetName, rowIndex, code, project, amount, remarks, reqI
       return fail_('Invalid row.', { stale: true });
 
     const vals = ws.getRange(row, 1, 1, L.lastCol).getValues()[0];
-    const monthData = ws.getLastRow() >= FIRST_ROW ? ws.getRange(FIRST_ROW, 1, ws.getLastRow() - FIRST_ROW + 1, L.lastCol).getValues() : [];
-    const scope = userTeamScope_(s, L, monthData);
-    if (!s.isAdmin && scope.role === 'none') return fail_('Your account is not assigned to any CST/CSE project.');
-    if (scope && !teamRowAllowed_(scope, vals, L)) return fail_('You can only enter payments for projects assigned to you.');
+    // Any authenticated non-admin user may enter a payment for any project.
+    // CST/CSE assignment columns are used only for dashboard visibility, not payment permission.
     if (!String(vals[L.code - 1]).trim() && !String(vals[L.project - 1]).trim())
       return fail_('That row has no project.', { stale: true });          // spare rows can't take payments
     if (String(vals[L.code - 1]).trim() !== String(code).trim() ||
