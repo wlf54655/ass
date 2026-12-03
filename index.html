@@ -392,6 +392,7 @@
             <div class="monthstatic" id="monthStatic" hidden></div>
           </div>
           <div class="admtitle" id="admTitle" hidden>Admin dashboard</div>
+          <button class="iconbtn" id="teamBtn" type="button" hidden>Team Dashboard</button>
           <button class="iconbtn" id="adminBtn" type="button" hidden>
             <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>Admin
           </button>
@@ -420,6 +421,10 @@
   </header>
 
   <ul id="list"></ul>
+  <section id="team" class="adm" hidden>
+    <button class="iconbtn" id="teamBack" type="button">Back to entry</button>
+    <div id="teamBody"></div>
+  </section>
   <section id="admin" class="adm" hidden>
     <button class="iconbtn" id="adminBack" type="button">
       <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>Back to entry
@@ -437,7 +442,7 @@
 var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrpw83kN1wWpGAaymV2h5sarZeoeqAeL2via-j0hClHaN/exec';
 (function () {
   if (window.google && window.google.script && window.google.script.run) return;
-  var RETRY_SAFE = { getProjects: 1, getStatus: 1, getAdminData: 1, getAdminMonth: 1, submitPayment: 1 };
+  var RETRY_SAFE = { getProjects: 1, getStatus: 1, getAdminData: 1, getAdminMonth: 1, getTeamDashboard: 1, submitPayment: 1 };
   function post(fn, args, tries) {
     var ctl = ('AbortController' in window) ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 40000) : 0;
@@ -590,6 +595,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
     month = startMonth || null;
     isAdminUser = !!admin;
     $('adminBtn').hidden = !isAdminUser;
+    $('teamBtn').hidden = isAdminUser;
     $('app').classList.toggle('usr', !isAdminUser);
     qEl.placeholder = isAdminUser ? 'Search project or code' : 'Search project name or code';
     monthEl.hidden = !isAdminUser;                           // normal users cannot choose a month
@@ -720,7 +726,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
   }
 
   document.addEventListener('visibilitychange', function () { if (!document.hidden && token) poll(); });
-  $('refreshBtn').addEventListener('click', function () { if (adminOpen) loadAdmin(); else loadProjects(); });
+  $('refreshBtn').addEventListener('click', function () { if (adminOpen) loadAdmin(); else if (teamOpen) loadTeamDashboard(); else loadProjects(); });
 
   function setSync(state, msg) {
     var label = state === 'ok' ? (isAdminUser ? '' : 'Synced ' + timeNow()) : state === 'wait' ? 'Connecting…' : (msg || 'Offline — retrying');
@@ -997,15 +1003,50 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbz_vC3N92z-kqe3pDrLSv-mrp
   }
 
   /* ═════════════ ADMIN DASHBOARD ═════════════ */
-  var adminOpen = false, adm = null, admScope = 'all', admRows = null, admFilter = 'all', admQ = '', admOpenRow = null, admCache = {}, admCseNames = [], cashData = null;
+  var teamOpen = false, adminOpen = false, adm = null, admScope = 'all', admRows = null, admFilter = 'all', admQ = '', admOpenRow = null, admCache = {}, admCseNames = [], cashData = null;
   function setAdminView(on) {
-    adminOpen = on;
-    $('admin').hidden = !on; $('entryTools').hidden = on; listEl.hidden = on;
-    $('monthWrap').hidden = on; $('admTitle').hidden = !on; $('adminBtn').hidden = on || !isAdminUser;
+    adminOpen = on; teamOpen = false;
+    $('admin').hidden = !on; $('team').hidden = true; $('entryTools').hidden = on; listEl.hidden = on;
+    $('monthWrap').hidden = on; $('admTitle').hidden = !on; $('admTitle').textContent = 'Admin dashboard';
+    $('adminBtn').hidden = on || !isAdminUser; $('teamBtn').hidden = on || isAdminUser;
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function setTeamView(on) {
+    teamOpen = on; adminOpen = false;
+    $('team').hidden = !on; $('admin').hidden = true; $('entryTools').hidden = on; listEl.hidden = on;
+    $('monthWrap').hidden = on; $('admTitle').hidden = !on; $('admTitle').textContent = 'Team dashboard';
+    $('adminBtn').hidden = on || !isAdminUser; $('teamBtn').hidden = on || isAdminUser;
     try { window.scrollTo(0, 0); } catch (e) {}
   }
   $('adminBtn').addEventListener('click', function () { setAdminView(true); loadAdmin(); });
   $('adminBack').addEventListener('click', function () { setAdminView(false); });
+  $('teamBtn').addEventListener('click', function () { setTeamView(true); loadTeamDashboard(); });
+  $('teamBack').addEventListener('click', function () { setTeamView(false); });
+
+  function loadTeamDashboard() {
+    $('teamBody').innerHTML = '<div class="empty">Loading your due dashboard…</div>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (r.expired) { expired(); return; }
+        if (r.gone) { $('teamBody').innerHTML = '<div class="empty">The current month sheet is not available. Reload and try again.</div>'; return; }
+        if (!r.success) { $('teamBody').innerHTML = '<div class="empty">' + esc(r.message || 'Could not load dashboard.') + '</div>'; return; }
+        var isCse = r.role === 'cse';
+        var html = '<div class="sec">' + (isCse ? 'CSE Dashboard' : 'CST Dashboard') + ' · ' + esc(r.sheet) + '</div>';
+        html += '<div class="kpis">' + kpi('Total Due', fmt(r.totalDue), 'warn') + kpi('Due Projects', fmt(r.projectCount), '') + '</div>';
+        if (isCse) {
+          html += '<div class="sec">CST-wise Due</div><div class="panel">' + (r.groups.length ? r.groups.map(function (g) {
+            return '<div class="arow"><div class="l"><b>' + esc(g.cst) + '</b><span>' + fmt(g.projects) + ' projects · Due ' + fmt(g.due) + '</span></div></div>';
+          }).join('') : '<div class="empty">No due projects under your CST team.</div>') + '</div>';
+        }
+        html += '<div class="sec">Due Project List</div><div class="panel">' + (r.rows.length ? r.rows.map(function (x) {
+          return '<div class="arow"><div class="l"><b>' + esc(x.project) + '</b><span>' + esc(x.code || '') + (isCse ? ' · CST: ' + esc(x.cst || '—') : '') + '</span></div>' +
+            '<div class="l"><span>Service Charge ' + fmt(x.serviceCharge) + ' · Previous Due ' + fmt(x.previousDue) + '</span><strong>Due ' + fmt(x.due) + '</strong></div></div>';
+        }).join('') : '<div class="empty">No outstanding dues found.</div>') + '</div>';
+        $('teamBody').innerHTML = html;
+      })
+      .withFailureHandler(function () { $('teamBody').innerHTML = '<div class="empty">Connection error. Tap Reload.</div>'; })
+      .getTeamDashboard(token, month || '');
+  }
 
   function loadAdmin() {
     busyReload(true);
