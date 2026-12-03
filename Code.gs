@@ -310,7 +310,7 @@ function rowState_(vals, L) {
 }
 
 /** Match account display names to the monthly assignment columns. Optional Users.Role can be cst/cse. */
-function normName_(v) { return String(v == null ? '' : v).trim().replace(/\\s+/g, ' ').toLowerCase(); }
+function normName_(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase(); }
 function userTeamScope_(s, L, data) {
   if (s.isAdmin) return null;
   const role = String(s.role || '').trim().toLowerCase();
