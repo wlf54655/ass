@@ -1130,14 +1130,14 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
     h += '<div class="sec">Cash Received & Cash Deposit Entry</div>' +
       '<div class="panel" style="padding:14px;margin-bottom:14px">' +
       '<b>Cash Received</b><div style="display:grid;gap:9px;margin-top:10px">' +
-      '<input id="crDate" type="text" inputmode="numeric" maxlength="10" placeholder="Date (DD-MM-YYYY)">' +
+      '<input id="crDate" type="date" aria-label="Cash received date">' +
       '<input id="crName" type="text" maxlength="120" placeholder="Name">' +
       '<input id="crAmount" type="number" min="0.01" step="0.01" placeholder="Amount">' +
       '<input id="crRemarks" type="text" maxlength="250" placeholder="Remarks">' +
       '<button type="button" id="crSave">Save Cash Received</button></div></div>' +
       '<div class="panel" style="padding:14px;margin-bottom:14px">' +
       '<b>Cash Deposit</b><div style="display:grid;gap:9px;margin-top:10px">' +
-      '<input id="bdDate" type="text" inputmode="numeric" maxlength="10" placeholder="Date (DD-MM-YYYY)">' +
+      '<input id="bdDate" type="date" aria-label="Cash deposit date">' +
       '<input id="bdName" type="text" maxlength="120" placeholder="Name">' +
       '<input id="bdAmount" type="number" min="0.01" step="0.01" placeholder="Amount">' +
       '<input id="bdRemarks" type="text" maxlength="250" placeholder="Remarks">' +
@@ -1147,8 +1147,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
     // Default both manual-entry date fields to today's Bangladesh date.
     var today = dhakaNow_().file.split('-');
     var todayText = today[2] + '-' + today[1] + '-' + today[0];
-    $('crDate').value = todayText;
-    $('bdDate').value = todayText;
+    $('crDate').value = dhakaNow_().file;
+    $('bdDate').value = dhakaNow_().file;
     loadCashLedger();
     if (admRows && admScope !== 'all') renderProj();
   }
@@ -1181,14 +1181,15 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
 
   function saveAdminCash_(isDeposit) {
     var prefix = isDeposit ? 'bd' : 'cr';
-    var date = $(prefix + 'Date').value.trim();
+    var selectedDate = $(prefix + 'Date').value;
+    var date = selectedDate ? selectedDate.split('-').reverse().join('-') : '';
     var name = $(prefix + 'Name').value.trim();
     var amount = $(prefix + 'Amount').value;
     var remarks = $(prefix + 'Remarks').value.trim();
-    if (!/^\\d{2}-\\d{2}-\\d{4}$/.test(date)) { toast('Enter date as DD-MM-YYYY.'); return; }
+    if (!/^\\d{2}-\\d{2}-\\d{4}$/.test(date)) { toast('Please select a valid date.'); return; }
     var parts = date.split('-'), dt = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
     if (dt.getFullYear() !== Number(parts[2]) || dt.getMonth() !== Number(parts[1]) - 1 || dt.getDate() !== Number(parts[0])) {
-      toast('Enter a valid date.'); return;
+      toast('Please select a valid date.'); return;
     }
     if (!name) { toast('Enter name.'); return; }
     if (!/^\\d+(\\.\\d{1,2})?$/.test(String(amount).trim()) || Number(amount) <= 0) { toast('Enter a valid amount.'); return; }
@@ -1199,7 +1200,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       if (!r.success) { toast(r.message || 'Could not save.'); return; }
       toast('✓ ' + (isDeposit ? 'Cash deposit' : 'Cash received') + ' saved.');
       var today = dhakaNow_().file.split('-');
-      $(prefix + 'Date').value = today[2] + '-' + today[1] + '-' + today[0];
+      $(prefix + 'Date').value = dhakaNow_().file;
       $(prefix + 'Name').value = '';
       $(prefix + 'Amount').value = ''; $(prefix + 'Remarks').value = '';
       loadCashLedger();
