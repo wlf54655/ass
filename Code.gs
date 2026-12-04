@@ -53,7 +53,8 @@ const API_FUNCTIONS = {
   getTeamDashboard: getTeamDashboard,
   getCashLedger: getCashLedger,
   saveCashEntry: saveCashEntry,
-  saveBankDeposit: saveBankDeposit
+  saveBankDeposit: saveBankDeposit,
+  saveManualCashEntry: saveManualCashEntry
 };
 
 function json_(obj) {
@@ -918,7 +919,7 @@ function getCashLedger(token) {
         // Keep historical deposits readable, but all new deposits go to the separate Bank Deposit sheet.
         if (type === 'Received' || type === 'Bank Deposit') addTotal(code, project, type, amount);
         entries.push({ row: idx + 2, date: String(v[0] || ''), type: type, code: code,
-          project: project, amount: amount, receivedFrom: String(v[5] || ''),
+          project: project, name: String(v[5] || project), amount: amount, receivedFrom: String(v[5] || ''),
           recordedBy: String(v[6] || ''), remarks: String(v[7] || '') });
       });
     }
@@ -929,7 +930,7 @@ function getCashLedger(token) {
         if (!project || amount <= 0) return;
         addTotal('', project, 'Bank Deposit', amount);
         entries.push({ row: idx + 2, date: '', type: 'Bank Deposit', code: '', project: project,
-          amount: amount, receivedFrom: depositor, recordedBy: '', remarks: 'Bank Deposit sheet' });
+          name: depositor, amount: amount, receivedFrom: depositor, recordedBy: '', remarks: 'Legacy Bank Deposit sheet' });
       });
     }
     const rows = Object.keys(totals).map(function (k) {
@@ -967,6 +968,31 @@ function saveCashEntry(token, type, projectCode, projectName, amount, receivedFr
     const sh = cashLedgerSheet_();
     sh.appendRow([Utilities.formatDate(new Date(), LOG_TZ, TIME_FORMAT), 'Received', code, project,
       round2_(Number(plain)), from, s.displayName, rem]);
+    return { success: true };
+  } catch (e) { return fail_('Could not save entry: ' + e.message); }
+  finally { lock.releaseLock(); }
+}
+
+/** Manual date/name/amount/remarks entry for cash received and bank deposit. */
+function saveManualCashEntry(token, type, dateText, name, amount, remarks) {
+  const bad = adminCheck_(token); if (bad) return bad;
+  const t = String(type || '').trim(), date = String(dateText || '').trim();
+  const person = String(name || '').trim();
+  const plain = String(amount == null ? '' : amount).replace(/,/g, '').trim();
+  const rem = String(remarks || '').trim();
+  if (t !== 'Received' && t !== 'Bank Deposit') return fail_('Invalid entry type.');
+  if (!/^\\d{2}-\\d{2}-\\d{4}$/.test(date)) return fail_('Enter date as DD-MM-YYYY.');
+  const p = date.split('-').map(Number), check = new Date(p[2], p[1] - 1, p[0]);
+  if (check.getFullYear() !== p[2] || check.getMonth() !== p[1] - 1 || check.getDate() !== p[0]) return fail_('Enter a valid date.');
+  if (!person || person.length > 120) return fail_('Enter a valid name (maximum 120 characters).');
+  if (!/^\\d+(\\.\\d{1,2})?$/.test(plain) || Number(plain) <= 0 || Number(plain) > MAX_AMOUNT) return fail_('Enter a valid amount.');
+  if (rem.length > 250) return fail_('Remarks are too long.');
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(20000); } catch (e) { return fail_('Server is busy. Try again.'); }
+  try {
+    const s = getSession_(token);
+    if (!s || !s.isAdmin) return expired_();
+    cashLedgerSheet_().appendRow([date, t, '', person, round2_(Number(plain)), person, s.displayName, rem]);
     return { success: true };
   } catch (e) { return fail_('Could not save entry: ' + e.message); }
   finally { lock.releaseLock(); }
