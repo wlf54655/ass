@@ -861,7 +861,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
   function dueAmount(it) {
     var sc = Number(it.sc), pd = Number(it.pd) || 0;
     if (!isFinite(sc) || (sc <= 0 && pd <= 0) || it.sc === '') return null;
-    return r2(sc + pd - shownTotal(it));
+    return Math.max(0, r2(sc + pd - shownTotal(it)));
   }
   function dueHtml(it) {
     var d = dueAmount(it);
