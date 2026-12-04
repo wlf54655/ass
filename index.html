@@ -1186,13 +1186,13 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
     var name = $(prefix + 'Name').value.trim();
     var amount = $(prefix + 'Amount').value;
     var remarks = $(prefix + 'Remarks').value.trim();
-    if (!/^\\d{2}-\\d{2}-\\d{4}$/.test(date)) { toast('Please select a valid date.'); return; }
+    if (!/^\d{2}-\d{2}-\d{4}$/.test(date)) { toast('Please select a valid date.'); return; }
     var parts = date.split('-'), dt = new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
     if (dt.getFullYear() !== Number(parts[2]) || dt.getMonth() !== Number(parts[1]) - 1 || dt.getDate() !== Number(parts[0])) {
       toast('Please select a valid date.'); return;
     }
     if (!name) { toast('Enter name.'); return; }
-    if (!/^\\d+(\\.\\d{1,2})?$/.test(String(amount).trim()) || Number(amount) <= 0) { toast('Enter a valid amount.'); return; }
+    if (!/^\d+(\\.\d{1,2})?$/.test(String(amount).trim()) || Number(amount) <= 0) { toast('Enter a valid amount.'); return; }
     var btn = $(prefix + 'Save'); btn.disabled = true;
     google.script.run.withSuccessHandler(function (r) {
       btn.disabled = false;
