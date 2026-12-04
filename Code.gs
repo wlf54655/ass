@@ -785,8 +785,8 @@ function summarizeSheet_(x) {
           c.amt += n; c.n++;
         });
         S.projects++; S.expected += totalDue; S.collected += paid;
-        const previousDueRemaining = Math.max(0, pd - paid);
-        const runningDueRemaining = Math.max(0, sc - Math.max(0, paid - pd));
+        const previousDueRemaining = Math.max(0, pd);
+        const runningDueRemaining = Math.max(0, sc - paid);
         S.previousDue = (S.previousDue || 0) + previousDueRemaining;
         S.runningDue = (S.runningDue || 0) + runningDueRemaining;
         if (totalDue > paid) S.due += totalDue - paid;
