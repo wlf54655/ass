@@ -785,11 +785,11 @@ function summarizeSheet_(x) {
           c.amt += n; c.n++;
         });
         S.projects++; S.expected += totalDue; S.collected += paid;
-        const previousDueRemaining = Math.max(0, pd);
-        const runningDueRemaining = Math.max(0, sc - paid);
-        S.previousDue = (S.previousDue || 0) + previousDueRemaining;
-        S.runningDue = (S.runningDue || 0) + runningDueRemaining;
-        if (totalDue > paid) S.due += totalDue - paid;
+        // Previous Due is manually entered and remains unchanged.
+        // Total Outstanding Due = Previous Due + Running Month Charge - all payments.
+        S.previousDue = (S.previousDue || 0) + pd;
+        S.runningDue = (S.runningDue || 0) + sc;
+        S.due += Math.max(0, totalDue - paid);
         if (paid <= 0) S.unpaid++; else if (totalDue > 0 && paid < totalDue) S.partial++; else S.full++;
       });
     }
