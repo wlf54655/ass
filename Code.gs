@@ -790,8 +790,8 @@ function summarizeSheet_(x) {
       });
     }
     const sp = spareTotalsForMonth_(x.name);
-    S.spareCollected = sp.paid; S.spareDue = sp.due; S.totalCollection = round2_(S.collected + S.spareCollected);
-    ['expected', 'collected', 'due', 'spareCollected', 'spareDue', 'totalCollection'].forEach(function (k) { S[k] = round2_(S[k]); });
+    S.spareCollected = sp.paid; S.spareDue = sp.due; S.totalCollection = round2_(S.collected + S.spareCollected); S.totalDue = round2_(S.due + S.spareDue);
+    ['expected', 'collected', 'due', 'spareCollected', 'spareDue', 'totalCollection', 'totalDue'].forEach(function (k) { S[k] = round2_(S[k]); });
     Object.keys(S.cse).forEach(function (k) { S.cse[k].amt = round2_(S.cse[k].amt); });
   } catch (e) { S.error = e.message; }
   return S;
