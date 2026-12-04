@@ -420,18 +420,6 @@
     </div></div>
   </header>
 
-  <section id="spareEntry" style="margin:12px 14px;padding:14px;border:1px solid #d9deea;border-radius:12px;background:#fff">
-    <b>Spare Parts Bill Entry</b>
-    <form id="spareForm" style="display:grid;gap:9px;margin-top:10px">
-      <input id="spDate" type="date" required>
-      <select id="spProject" required><option value="">Select Project</option></select>
-      <input id="spBill" type="number" min="0.01" step="0.01" placeholder="Bill Amount" required>
-      <input id="spPaid" type="number" min="0" step="0.01" placeholder="Paid Amount (0 if unpaid)" required>
-      <input id="spRemarks" type="text" maxlength="250" placeholder="Remarks (optional)">
-      <button type="submit" class="btn-gold" id="spSave">Save Spare Parts Bill</button>
-      <small id="spError" role="alert"></small>
-    </form>
-  </section>
   <ul id="list"></ul>
   <section id="team" class="adm" hidden>
     <button class="iconbtn" id="teamBack" type="button">Back to entry</button>
@@ -496,7 +484,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
   var MAX_SHOWN = 40;
 
   var token = null, rows = [], byRow = {}, loaded = false, isAdminUser = false;
-  var month = null, months = [], spareProjects = [];             // month = the sheet the person picked
+  var month = null, months = [];             // month = the sheet the person picked
   var recent = [], openRow = null;
   var pollTimer = null, searchTimer = null, toastTimer = null;
 
@@ -656,24 +644,6 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
     loadProjects();
   });
 
-  function renderSpareProjects_() {
-    var el = $('spProject'); if (!el) return;
-    el.innerHTML = '<option value="">Select Project</option>' + spareProjects.map(function(x,i){ return '<option value="'+i+'">'+esc(x.project)+(x.code?' ('+esc(x.code)+')':'')+'</option>'; }).join('');
-    if (!$('spDate').value) { var d=new Date(); $('spDate').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-  }
-  $('spareForm').addEventListener('submit', function(e) {
-    e.preventDefault(); var i=Number($('spProject').value), p=spareProjects[i];
-    var bill=Number($('spBill').value), paid=Number($('spPaid').value), err=$('spError'); err.textContent='';
-    if (!p) { err.textContent='Select a project.'; return; }
-    if (!(bill>0) || paid<0 || paid>bill) { err.textContent='Check Bill Amount and Paid Amount.'; return; }
-    $('spSave').disabled=true; $('spSave').textContent='Saving…';
-    google.script.run.withSuccessHandler(function(r){ $('spSave').disabled=false; $('spSave').textContent='Save Spare Parts Bill';
-      if(r.expired){expired();return;} if(!r.success){err.textContent=r.message||'Could not save.';return;}
-      $('spBill').value=''; $('spPaid').value=''; $('spRemarks').value=''; toast('✓ Spare Parts bill saved'); if(adminOpen) loadAdmin();
-    }).withFailureHandler(function(){ $('spSave').disabled=false; $('spSave').textContent='Save Spare Parts Bill'; err.textContent='Connection error. Try again.'; })
-    .submitSpareBill($('spDate').value,p.code,p.project,bill,paid,$('spRemarks').value,newId(),token);
-  });
-
   function loadProjects() {
     $('count').textContent = 'Loading…';
     setSync('wait');
@@ -688,7 +658,6 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
           return;
         }
         setMonths(r.months);
-        spareProjects = r.spareProjects || []; renderSpareProjects_();
         if (r.gone) {                                   // the chosen month was locked / renamed meanwhile
           if (!r.months.length) { listEl.innerHTML = '<li class="empty">No open month sheet.</li>'; return; }
           toast('Now showing ' + r.months[0]);
@@ -1114,7 +1083,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
 
   function renderAdmin() {
     var list = admScope === 'all' ? adm : adm.filter(function (m) { return m.name === admScope; });
-    var T = { projects: 0, expected: 0, collected: 0, due: 0, spareCollected: 0, spareDue: 0, totalCollection: 0, totalDue: 0, full: 0, partial: 0, unpaid: 0, pays: 0 }, cse = {};
+    var T = { projects: 0, expected: 0, collected: 0, due: 0, previousDue: 0, runningDue: 0, totalCollection: 0, totalDue: 0, full: 0, partial: 0, unpaid: 0, pays: 0 }, cse = {};
     list.forEach(function (m) {
       if (m.error) return;
       Object.keys(T).forEach(function (k) { T[k] += m[k]; });
@@ -1131,8 +1100,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       '<button type="button" class="iconbtn" id="admDl" title="Download the report as an Excel file" aria-label="Download report">' +
       '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>Report</button></div>';
     var pc = pct(T.collected, T.expected);
-    h += '<div class="kpis">' + kpi('Service Collection', fmt(r2(T.collected)), '') + kpi('Spare Parts Collection', fmt(r2(T.spareCollected)), '') + kpi('Total Collection', fmt(r2(T.totalCollection)), 'ok') + '</div>';
-    h += '<div class="kpis">' + kpi('Previous Due', fmt(r2(T.previousDue)), 'warn') + kpi('Running Month Service Due', fmt(r2(T.runningDue)), 'warn') + kpi('Spare Parts Due', fmt(r2(T.spareDue)), 'warn') + '</div>';
+    h += '<div class="kpis">' + kpi('Service Collection', fmt(r2(T.collected)), '') + kpi('Total Collection', fmt(r2(T.totalCollection)), 'ok') + '</div>';
+    h += '<div class="kpis">' + kpi('Previous Due', fmt(r2(T.previousDue)), 'warn') + kpi('Running Month Service Due', fmt(r2(T.runningDue)), 'warn') + '</div>';
     h += '<div class="kpis">' + kpi('Total Outstanding Due', fmt(r2(T.totalDue)), 'warn') + '</div>';
     h += '<div class="kpis">' +
       kpi('Still due', fmt(r2(T.totalDue)), 'warn') + kpi('Payments', fmt(T.pays), '') +
@@ -1143,7 +1112,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       h += '<div class="sec">Month by month</div><div class="panel">' + adm.map(function (m) {
         if (m.error) return '<div class="arow"><div class="l"><b>' + esc(m.name) + '</b><span>⚠ ' + esc(m.error) + '</span></div></div>';
         return '<div class="arow"><div class="l"><b>' + esc(m.name) + (m.locked ? ' 🔒' : '') + '</b><span>' +
-          fmt(m.collected) + ' Service · ' + fmt(m.spareCollected || 0) + ' Spare · Total ' + fmt(m.totalCollection || m.collected) + '</span></div>' +
+          fmt(m.collected) + ' Service Collection · Total ' + fmt(m.totalCollection || m.collected) + '</span></div>' +
           '<div class="meter"><i style="width:' + Math.min(100, pct(m.collected, m.expected)) + '%"></i></div></div>';
       }).join('') + '</div>';
     }
