@@ -1099,14 +1099,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       }).join('') + '</select>' +
       '<button type="button" class="iconbtn" id="admDl" title="Download the report as an Excel file" aria-label="Download report">' +
       '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 19h16"/></svg>Report</button></div>';
-    var pc = pct(T.collected, T.expected);
-    h += '<div class="kpis">' + kpi('Service Collection', fmt(r2(T.collected)), '') + kpi('Total Collection', fmt(r2(T.totalCollection)), 'ok') + '</div>';
-    h += '<div class="kpis">' + kpi('Previous Due', fmt(r2(T.previousDue)), 'warn') + kpi('Running Month Service Due', fmt(r2(T.runningDue)), 'warn') + '</div>';
-    h += '<div class="kpis">' + kpi('Total Outstanding Due', fmt(r2(T.totalDue)), 'warn') + '</div>';
     h += '<div class="kpis">' +
-      kpi('Still due', fmt(r2(T.totalDue)), 'warn') + kpi('Payments', fmt(T.pays), '') +
-      kpi('Projects', fmt(T.projects), '') + kpi('Fully paid', fmt(T.full), 'ok') +
-      kpi('Partly paid', fmt(T.partial), 'warn') + kpi('No payment', fmt(T.unpaid), 'warn') + '</div>';
+      kpi('Total Collection', fmt(r2(T.totalCollection)), 'ok') +
+      kpi('Total Due Bill', fmt(r2(T.totalDue)), 'warn') + '</div>';
 
     if (admScope === 'all') {
       h += '<div class="sec">Month by month</div><div class="panel">' + adm.map(function (m) {
