@@ -1144,6 +1144,11 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       '<button type="button" id="bdSave">Save Cash Deposit</button></div></div>' +
       '<div id="cashSummary"><div class="empty">Loading cash ledger…</div></div>';
     $('admBody').innerHTML = h;
+    // Default both manual-entry date fields to today's Bangladesh date.
+    var today = dhakaNow_().file.split('-');
+    var todayText = today[2] + '-' + today[1] + '-' + today[0];
+    $('crDate').value = todayText;
+    $('bdDate').value = todayText;
     loadCashLedger();
     if (admRows && admScope !== 'all') renderProj();
   }
@@ -1193,7 +1198,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       if (r.expired) { expired(); return; }
       if (!r.success) { toast(r.message || 'Could not save.'); return; }
       toast('✓ ' + (isDeposit ? 'Cash deposit' : 'Cash received') + ' saved.');
-      $(prefix + 'Date').value = ''; $(prefix + 'Name').value = '';
+      var today = dhakaNow_().file.split('-');
+      $(prefix + 'Date').value = today[2] + '-' + today[1] + '-' + today[0];
+      $(prefix + 'Name').value = '';
       $(prefix + 'Amount').value = ''; $(prefix + 'Remarks').value = '';
       loadCashLedger();
     }).withFailureHandler(function () {
