@@ -692,12 +692,17 @@ function getTeamDashboard(token, sheetName) {
     const byProject = {};
     let totalCollection = 0, paymentCount = 0;
 
-    // Personal dashboard: include only payments entered by the signed-in user.
-    // Never expose another user's payment amount, name, date or remarks here.
+    // Show this user's own collection only. Project outstanding due is the
+    // shared project balance, without revealing other users' payment details.
     data.forEach(function (v, i) {
       const code = String(v[L.code - 1] || '').trim();
       const project = String(v[L.project - 1] || '').trim();
       if (!code && !project) return;
+
+      const state = rowState_(v, L);
+      const charge = Number(v[L.charge - 1]) || 0;
+      const previousDue = L.previousDue ? (Number(v[L.previousDue - 1]) || 0) : 0;
+      const projectDue = round2_(Math.max(0, charge + previousDue - state.t));
 
       L.pairs.forEach(function (p) {
         const amount = Number(v[p.amt - 1]);
@@ -707,7 +712,9 @@ function getTeamDashboard(token, sheetName) {
 
         const key = code + '|' + project;
         const item = byProject[key] || (byProject[key] = {
-          row: i + FIRST_ROW, code: code, project: project, collected: 0, payments: 0
+          row: i + FIRST_ROW, code: code, project: project,
+          serviceCharge: charge, previousDue: previousDue, due: projectDue,
+          collected: 0, payments: 0
         });
         item.collected = round2_(item.collected + amount);
         item.payments++;
