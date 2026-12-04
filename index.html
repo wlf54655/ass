@@ -1040,7 +1040,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
           (r.collectionRows && r.collectionRows.length ? r.collectionRows.map(function (x) {
             return '<div class="arow"><div class="l"><b>' + esc(x.project) + '</b><span>' + esc(x.code || '') +
               ' · ' + fmt(x.payments) + (x.payments === 1 ? ' payment' : ' payments') + '</span></div>' +
-              '<div class="l"><span>My Collection</span><strong>' + fmt(x.collected) + '</strong></div></div>';
+              '<div class="l"><span>My Collection</span><strong>' + fmt(x.collected) +
+              '</strong><span>Project Due</span><strong>' + fmt(x.due || 0) + '</strong></div></div>';
           }).join('') : '<div class="empty">You have not entered any payment in this month yet.</div>') + '</div>';
         $('teamBody').innerHTML = html;
       })
