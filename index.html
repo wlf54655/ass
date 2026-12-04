@@ -1104,7 +1104,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       kpi('Total Due Bill', fmt(r2(T.totalDue)), 'warn') + '</div>' +
       '<div class="kpis" id="adminCashKpis">' +
       kpi('Cash Received', fmt(cashData ? cashData.totals.received : 0), '') +
-      kpi('Cash Deposit', fmt(cashData ? cashData.totals.deposit : 0), '') + '</div>';
+      kpi('Cash Deposit', fmt(cashData ? cashData.totals.deposit : 0), '') +
+      kpi('Available Cash Balance', fmt(cashData ? cashData.totals.balance : 0), 'ok') + '</div>';
 
     if (admScope === 'all') {
       h += '<div class="sec">Month by month</div><div class="panel">' + adm.map(function (m) {
@@ -1161,7 +1162,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
       cashData = r;
       var cashKpis = $('adminCashKpis');
       if (cashKpis) cashKpis.innerHTML = kpi('Cash Received', fmt(r.totals.received), '') +
-        kpi('Cash Deposit', fmt(r.totals.deposit), '');
+        kpi('Cash Deposit', fmt(r.totals.deposit), '') +
+        kpi('Available Cash Balance', fmt(r.totals.balance), 'ok');
       renderCashLedger();
     }).withFailureHandler(function () {
       $('cashSummary').innerHTML = '<div class="empty">Connection error loading cash ledger.</div>';
