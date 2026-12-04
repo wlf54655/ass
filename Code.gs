@@ -1004,11 +1004,11 @@ function saveManualCashEntry(token, type, dateText, name, amount, remarks) {
   const plain = String(amount == null ? '' : amount).replace(/,/g, '').trim();
   const rem = String(remarks || '').trim();
   if (t !== 'Received' && t !== 'Bank Deposit') return fail_('Invalid entry type.');
-  if (!/^\\d{2}-\\d{2}-\\d{4}$/.test(date)) return fail_('Enter date as DD-MM-YYYY.');
+  if (!/^[0-9]{2}-[0-9]{2}-[0-9]{4}$/.test(date)) return fail_('Enter date as DD-MM-YYYY.');
   const p = date.split('-').map(Number), check = new Date(p[2], p[1] - 1, p[0]);
   if (check.getFullYear() !== p[2] || check.getMonth() !== p[1] - 1 || check.getDate() !== p[0]) return fail_('Enter a valid date.');
   if (!person || person.length > 120) return fail_('Enter a valid name (maximum 120 characters).');
-  if (!/^\\d+(\\.\\d{1,2})?$/.test(plain) || Number(plain) <= 0 || Number(plain) > MAX_AMOUNT) return fail_('Enter a valid amount.');
+  if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(plain) || Number(plain) <= 0 || Number(plain) > MAX_AMOUNT) return fail_('Enter a valid amount.');
   if (rem.length > 250) return fail_('Remarks are too long.');
   const lock = LockService.getScriptLock();
   try { lock.waitLock(20000); } catch (e) { return fail_('Server is busy. Try again.'); }
