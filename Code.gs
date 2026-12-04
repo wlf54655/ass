@@ -30,7 +30,6 @@ const MAX_FAILS        = 5;            // wrong User IDs from one device before 
 const LOCK_SECS        = 5 * 60;       // lock length: 5 minutes
 const GLOBAL_MAX_FAILS = 100;          // safety net: wrong IDs from ALL devices within 10 minutes
 const TIME_FORMAT      = 'dd-MMM-yyyy hh:mm a';
-const SPARE_PARTS_SHEET = 'Spare Parts';
 const LOGIN_LOG_SHEET  = 'Login Log';   // every sign-in is written here (sheet is created automatically)
 const LOG_TZ           = 'Asia/Dhaka';  // Bangladesh Standard Time (UTC+6): used for the login log AND the time written next to every payment
 
@@ -49,7 +48,6 @@ const API_FUNCTIONS = {
   getProjects: getProjects,
   getStatus: getStatus,
   submitPayment: submitPayment,
-  submitSpareBill: submitSpareBill,
   getAdminData: getAdminData,
   getAdminMonth: getAdminMonth,
   getTeamDashboard: getTeamDashboard,
@@ -366,7 +364,7 @@ function getProjects(token, sheetName) {
                     sc: v[L.charge - 1], pd: st.pd, t: st.t, pays: st.pays, m: st.m });
       });
     }
-    return { success: true, sheet: ws.getName(), months: R.months, rows: rows, spareProjects: spareProjectOptions_() };
+    return { success: true, sheet: ws.getName(), months: R.months, rows: rows };
   } catch (e) { return fail_(e.message); }
 }
 
@@ -443,7 +441,7 @@ function submitPayment(sheetName, rowIndex, code, project, amount, remarks, reqI
     // Any authenticated non-admin user may enter a payment for any project.
     // CST/CSE assignment columns are used only for dashboard visibility, not payment permission.
     if (!String(vals[L.code - 1]).trim() && !String(vals[L.project - 1]).trim())
-      return fail_('That row has no project.', { stale: true });          // spare rows can't take payments
+      return fail_('That row has no project.', { stale: true });
     if (String(vals[L.code - 1]).trim() !== String(code).trim() ||
         String(vals[L.project - 1]).trim() !== String(project).trim())
       return fail_('The sheet has changed since it was loaded. Reloading — please check and enter again.',
@@ -763,7 +761,7 @@ function parseWho_(cell) {
 
 /** Totals for one month sheet + what each CSE collected in it. */
 function summarizeSheet_(x) {
-  const S = { name: x.name, locked: x.locked, projects: 0, expected: 0, collected: 0, due: 0, previousDue: 0, runningDue: 0, spareCollected: 0, spareDue: 0, totalCollection: 0,
+  const S = { name: x.name, locked: x.locked, projects: 0, expected: 0, collected: 0, due: 0, previousDue: 0, runningDue: 0,
               full: 0, partial: 0, unpaid: 0, pays: 0, cse: {} };
   try {
     const sh = x.sh, L = layout_(sh), last = sh.getLastRow();
@@ -793,9 +791,8 @@ function summarizeSheet_(x) {
         if (paid <= 0) S.unpaid++; else if (totalDue > 0 && paid < totalDue) S.partial++; else S.full++;
       });
     }
-    const sp = spareTotalsForMonth_(x.name);
-    S.spareCollected = sp.paid; S.spareDue = sp.due; S.totalCollection = round2_(S.collected + S.spareCollected); S.totalDue = round2_(S.due + S.spareDue);
-    ['expected', 'collected', 'due', 'previousDue', 'runningDue', 'spareCollected', 'spareDue', 'totalCollection', 'totalDue'].forEach(function (k) { S[k] = round2_(S[k]); });
+    S.totalCollection = round2_(S.collected); S.totalDue = round2_(S.due);
+    ['expected', 'collected', 'due', 'previousDue', 'runningDue', 'totalCollection', 'totalDue'].forEach(function (k) { S[k] = round2_(S[k]); });
     Object.keys(S.cse).forEach(function (k) { S.cse[k].amt = round2_(S.cse[k].amt); });
   } catch (e) { S.error = e.message; }
   return S;
@@ -991,75 +988,5 @@ function saveBankDeposit(token, projectName, depositorName, amount) {
     bankDepositSheet_().appendRow([project, depositor, round2_(Number(plain))]);
     return { success: true };
   } catch (e) { return fail_('Could not save bank deposit: ' + e.message); }
-  finally { lock.releaseLock(); }
-}
-
-// ═══════════════════════════════════════════════════════════════════
-//  SPARE PARTS — one date-wise ledger; one payment per bill
-// ═══════════════════════════════════════════════════════════════════
-function sparePartsSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(SPARE_PARTS_SHEET);
-  if (!sh) {
-    sh = ss.insertSheet(SPARE_PARTS_SHEET);
-    sh.getRange(1, 1, 1, 9).setValues([['Date', 'Project Code', 'Project Name', 'Bill Amount', 'Paid Amount', 'Due Amount', 'Entry User', 'Remarks', 'Timestamp']])
-      .setFontWeight('bold').setBackground('#e8f0fe');
-    sh.setFrozenRows(1);
-    sh.getRange('A:A').setNumberFormat('dd-mmm-yyyy');
-    sh.getRange('D:F').setNumberFormat('#,##0.00');
-  }
-  return sh;
-}
-function spareMonthKey_(v) {
-  let d = v instanceof Date ? v : null;
-  if (!d) {
-    const z = String(v || '').trim();
-    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(z);
-    if (m) d = new Date(Number(m[1]), Number(m[2])-1, Number(m[3]));
-    else {
-      m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(z);
-      if (m) d = new Date(Number(m[3]), Number(m[2])-1, Number(m[1]));
-    }
-  }
-  return d && !isNaN(d.getTime()) ? Utilities.formatDate(d, LOG_TZ, 'MMMM yyyy') : '';
-}
-function spareProjectOptions_() {
-  const R = resolveSheet_('');
-  const L = layout_(R.ws), last = R.ws.getLastRow(), out = [];
-  if (last >= FIRST_ROW) R.ws.getRange(FIRST_ROW, 1, last-FIRST_ROW+1, L.lastCol).getValues().forEach(function(v) {
-    const code=String(v[L.code-1]||'').trim(), project=String(v[L.project-1]||'').trim();
-    if (code || project) out.push({code:code, project:project});
-  });
-  return out;
-}
-function spareTotalsForMonth_(monthName) {
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SPARE_PARTS_SHEET);
-  const out = {bill:0, paid:0, due:0};
-  if (!sh || sh.getLastRow() < 2) return out;
-  sh.getRange(2,1,sh.getLastRow()-1,9).getValues().forEach(function(v) {
-    if (spareMonthKey_(v[0]) !== monthName) return;
-    out.bill += Number(v[3])||0; out.paid += Number(v[4])||0; out.due += Number(v[5])||0;
-  });
-  out.bill=round2_(out.bill); out.paid=round2_(out.paid); out.due=round2_(out.due);
-  return out;
-}
-function submitSpareBill(dateValue, code, project, billAmount, paidAmount, remarks, reqId, token) {
-  const s = getSession_(token); if (!s) return expired_();
-  const bill=Number(billAmount), paid=Number(paidAmount);
-  if (!dateValue || !spareMonthKey_(dateValue)) return fail_('Enter a valid bill date.');
-  if (!String(project||'').trim()) return fail_('Select a project.');
-  if (!isFinite(bill) || bill<=0 || bill>MAX_AMOUNT) return fail_('Enter a valid Bill Amount.');
-  if (!isFinite(paid) || paid<0 || paid>bill) return fail_('Paid Amount must be between 0 and Bill Amount.');
-  const cache=CacheService.getScriptCache(), key='spare_'+String(reqId||'').replace(/[^A-Za-z0-9_-]/g,'').slice(0,80);
-  if (reqId && cache.get(key)) return {success:true, duplicate:true};
-  const lock=LockService.getScriptLock(); lock.waitLock(15000);
-  try {
-    if (reqId && cache.get(key)) return {success:true, duplicate:true};
-    const sh=sparePartsSheet_(), d=new Date(String(dateValue)+'T12:00:00');
-    sh.appendRow([d, String(code||''), String(project).trim(), round2_(bill), round2_(paid), round2_(bill-paid),
-      s.displayName, String(remarks||'').slice(0,250), Utilities.formatDate(new Date(),LOG_TZ,TIME_FORMAT)]);
-    if (reqId) cache.put(key,'1',21600);
-    return {success:true, bill:round2_(bill), paid:round2_(paid), due:round2_(bill-paid)};
-  } catch(e) { return fail_(e.message); }
   finally { lock.releaseLock(); }
 }
