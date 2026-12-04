@@ -1587,7 +1587,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
     box.innerHTML = '<input class="aq" type="search" placeholder="Search project or code" value="' + esc(admQ) + '" autocomplete="off">' +
       '<div class="filters">' + chips + '</div>' + (byNew ? '<div class="sortnote">Newest payment first</div>' : '') + '<div class="panel">' +
       (items.length ? items.slice(0, 60).map(function (x) {
-        var st = statusOf(x), prev = Number(x[10]) || 0, prevRemain = Math.max(0, prev - x[5]), runningRemain = Math.max(0, x[4] - Math.max(0, x[5] - prev)), due = r2(prevRemain + runningRemain), isOpen = admOpenRow === x[0];
+        var st = statusOf(x), prev = Number(x[10]) || 0, prevRemain = Math.max(0, prev), runningRemain = Math.max(0, x[4] - x[5]), due = r2(prevRemain + runningRemain), isOpen = admOpenRow === x[0];
         return '<div class="arow has' + (isOpen ? ' open' : '') + '" data-k="' + x[0] + '" role="button" tabindex="0" aria-expanded="' + isOpen + '"><div class="l"><b>' + esc(x[3] || '—') + '</b><span class="st-' + st + '">' + fmt(x[5]) + ' / ' + fmt(x[4]) + '</span></div>' +
           '<div class="l"><span>' + esc(x[1]) + '</span><span>' +
           'Previous Due ' + fmt(prevRemain) + ' · Running Due ' + fmt(runningRemain) + ' · ' + (due > 0 ? 'Total Due ' + fmt(due) + ' · ' : '') + (x[6] ? x[6] + (x[6] === 1 ? ' payment' : ' payments') + ' · last ' + esc(x[7]) : 'no payment') + '</span></div>' +
