@@ -690,28 +690,34 @@ function getTeamDashboard(token, sheetName) {
       ? sh.getRange(FIRST_ROW, 1, last - FIRST_ROW + 1, L.lastCol).getValues() : [];
     const scope = userTeamScope_(s, L, data);
     if (!scope || scope.role === 'none') return fail_('Your account name was not found in the CST Name or CSE Name column. Check spelling in the month sheet.');
-    const rows = [], byCst = {};
+    const rows = [], collectionRows = [], byCst = {};
+    let totalCollection = 0;
     data.forEach(function (v, i) {
       if (!teamRowAllowed_(scope, v, L)) return;
       const code = String(v[L.code - 1] || '').trim(), project = String(v[L.project - 1] || '').trim();
       if (!code && !project) return;
       const charge = Number(v[L.charge - 1]) || 0;
       const previousDue = L.previousDue ? (Number(v[L.previousDue - 1]) || 0) : 0;
-      const paid = rowState_(v, L).t;
+      const state = rowState_(v, L), paid = state.t;
       const due = round2_(Math.max(0, charge + previousDue - paid));
-      if (due <= 0) return;
       const cst = String(v[L.cstName - 1] || '').trim(), cse = String(v[L.cseName - 1] || '').trim();
-      rows.push({ row: i + FIRST_ROW, code: code, project: project, cst: cst, cse: cse,
+      totalCollection = round2_(totalCollection + paid);
+      if (paid > 0) collectionRows.push({ row: i + FIRST_ROW, code: code, project: project,
+        cst: cst, cse: cse, collected: paid });
+      if (due > 0) rows.push({ row: i + FIRST_ROW, code: code, project: project, cst: cst, cse: cse,
         serviceCharge: charge, previousDue: previousDue, paid: paid, due: due });
       const key = cst || '(CST not assigned)';
-      const g = byCst[key] || (byCst[key] = { cst: key, projects: 0, due: 0 });
-      g.projects++; g.due = round2_(g.due + due);
+      const g = byCst[key] || (byCst[key] = { cst: key, projects: 0, due: 0, collected: 0 });
+      if (due > 0) { g.projects++; g.due = round2_(g.due + due); }
+      g.collected = round2_(g.collected + paid);
     });
     rows.sort(function (a, b) { return a.project.localeCompare(b.project); });
+    collectionRows.sort(function (a, b) { return a.project.localeCompare(b.project); });
     const groups = Object.keys(byCst).map(function (k) { return byCst[k]; }).sort(function (a, b) { return b.due - a.due; });
     return { success: true, sheet: sh.getName(), role: scope.role, name: scope.name,
       totalDue: round2_(rows.reduce(function (a, x) { return a + x.due; }, 0)),
-      projectCount: rows.length, groups: groups, rows: rows };
+      totalCollection: totalCollection, collectionProjectCount: collectionRows.length,
+      projectCount: rows.length, groups: groups, rows: rows, collectionRows: collectionRows };
   } catch (e) { return fail_(e.message); }
 }
 
