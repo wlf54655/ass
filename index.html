@@ -674,7 +674,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
         if (!isAdminUser) $('monthStatic').innerHTML = esc(month) + '<small>Current</small>';
         showMonthChip();
         rows = r.rows.map(function (x) {
-          return { r: x.r, c: x.c, p: x.p, sc: x.sc, t: x.t, pays: x.pays, m: x.m,
+          return { r: x.r, c: x.c, p: x.p, sc: x.sc, pd: Number(x.pd) || 0, t: x.t, pays: x.pays, m: x.m,
                    pending: [], hay: (x.c + ' ' + x.p).toLowerCase() };
         });
         byRow = {};
@@ -828,9 +828,9 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
   }
 
   function dueAmount(it) {
-    var sc = Number(it.sc);
-    if (!isFinite(sc) || sc <= 0 || it.sc === '') return null;
-    return r2(sc - shownTotal(it));
+    var sc = Number(it.sc), pd = Number(it.pd) || 0;
+    if (!isFinite(sc) || (sc <= 0 && pd <= 0) || it.sc === '') return null;
+    return r2(sc + pd - shownTotal(it));
   }
   function dueHtml(it) {
     var d = dueAmount(it);
@@ -853,6 +853,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbxRU2Vy7BEJIOseKqapuoegsc
         '<div class="info"><div class="meta">' +
           '<span class="code">' + esc(it.c || '—') + '</span>' +
           '<span>Charge <b>' + esc(fmt(it.sc)) + '</b></span>' +
+          '<span>Previous Due <b>' + esc(fmt(it.pd)) + '</b></span>' +
           dueHtml(it) +
         '</div><div class="pname">' + esc(it.p) + '</div></div>' +
         valHtml(it) +
