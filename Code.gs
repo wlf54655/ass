@@ -763,7 +763,7 @@ function parseWho_(cell) {
 
 /** Totals for one month sheet + what each CSE collected in it. */
 function summarizeSheet_(x) {
-  const S = { name: x.name, locked: x.locked, projects: 0, expected: 0, collected: 0, due: 0, spareCollected: 0, spareDue: 0, totalCollection: 0,
+  const S = { name: x.name, locked: x.locked, projects: 0, expected: 0, collected: 0, due: 0, previousDue: 0, runningDue: 0, spareCollected: 0, spareDue: 0, totalCollection: 0,
               full: 0, partial: 0, unpaid: 0, pays: 0, cse: {} };
   try {
     const sh = x.sh, L = layout_(sh), last = sh.getLastRow();
@@ -785,13 +785,17 @@ function summarizeSheet_(x) {
           c.amt += n; c.n++;
         });
         S.projects++; S.expected += totalDue; S.collected += paid;
+        const previousDueRemaining = Math.max(0, pd - paid);
+        const runningDueRemaining = Math.max(0, sc - Math.max(0, paid - pd));
+        S.previousDue = (S.previousDue || 0) + previousDueRemaining;
+        S.runningDue = (S.runningDue || 0) + runningDueRemaining;
         if (totalDue > paid) S.due += totalDue - paid;
         if (paid <= 0) S.unpaid++; else if (totalDue > 0 && paid < totalDue) S.partial++; else S.full++;
       });
     }
     const sp = spareTotalsForMonth_(x.name);
     S.spareCollected = sp.paid; S.spareDue = sp.due; S.totalCollection = round2_(S.collected + S.spareCollected); S.totalDue = round2_(S.due + S.spareDue);
-    ['expected', 'collected', 'due', 'spareCollected', 'spareDue', 'totalCollection', 'totalDue'].forEach(function (k) { S[k] = round2_(S[k]); });
+    ['expected', 'collected', 'due', 'previousDue', 'runningDue', 'spareCollected', 'spareDue', 'totalCollection', 'totalDue'].forEach(function (k) { S[k] = round2_(S[k]); });
     Object.keys(S.cse).forEach(function (k) { S.cse[k].amt = round2_(S.cse[k].amt); });
   } catch (e) { S.error = e.message; }
   return S;
